@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live2D Viewer</title>
+    <!-- 引入 Live2D 依赖库 (本地) -->
+    <!-- Cubism 2 Core -->
+    <script src="./lib/live2d.min.js"></script>
+    <!-- PIXI.js -->
+    <script src="./lib/pixi.min.js"></script>
+    <!-- Cubism 4 Core -->
+    <script src="./lib/live2dCubismCore.min.js"></script>
+    <!-- PIXI Live2D Display -->
+    <script src="./lib/pixi-live2d-display.min.js"></script>
+    <!-- Marked.js for Markdown Rendering (BootCDN) -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/marked/9.1.6/marked.min.js"></script>
+    <style>
+        /* Debug Cursor */
+        #debug-cursor {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            display: none; /* Initially hidden */
+            border: 2px solid white;
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+        }
+        #debug-cursor.tap {
+            display: block;
+            background-color: rgba(0, 255, 0, 0.6);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+        }
+        #debug-cursor.longpress {
+            display: block;
+            background-color: rgba(255, 0, 0, 0.6);
+            width: 30px;
+            height: 30px;
+            border-radius: 4px; /* Square */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: transparent; /* 透明背景 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #bubble-container {
+            position: absolute;
+            top: 50%; /* 垂直居中 */
+            left: auto; /* 移除固定左边距 */
+            right: 40%; /* 默认位置，会被 JS 覆盖 */
+            transform: translateY(-50%);
+            
+            /* 宽度自适应 */
+            width: fit-content; /* 紧贴内容 */
+            max-width: 250px;   /* 最大宽度稍微减小，避免过长 */
+            min-width: 40px;
+            
+            /* 高度限制与滚动 */
+            max-height: 60vh;   /* 限制最大高度为视口高度的 60% */
+            overflow-y: auto;   /* 允许垂直滚动 */
+            
+            /* 样式：细腻质感 */
+            background: rgba(255, 255, 255, 0.95); /* 极高不透明度，保留一点点通透感 */
+            backdrop-filter: blur(5px); /* 轻微磨砂 */
+            -webkit-backdrop-filter: blur(5px);
+            
+            /* 边框与圆角 */
+            border: 2px solid rgba(255, 219, 230, 0.8); /* 更柔和的粉色边框 */
+            border-radius: 20px; 
+            border-bottom-right-radius: 4px; /* 右下角稍微方一点，指向 Live2D */
+            
+            padding: 12px 16px; /* 调整内边距 */
+            
+            /* 细腻阴影 */
+            box-shadow: 
+                0 4px 12px rgba(255, 182, 193, 0.25), /* 主阴影 */
+                0 2px 4px rgba(0, 0, 0, 0.02);      /* 微弱的轮廓阴影 */
+            
+            color: #666; /* 字体颜色 */
+            font-size: 14px; 
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif; /* 回归清晰易读的无衬线字体 */
+            line-height: 1.5;
+            
+            /* 文本换行控制 */
+            white-space: pre-wrap; /* 保留换行符，但允许自动换行 */
+            word-wrap: break-word; /* 允许长单词换行 */
+            word-break: break-word; 
+
+            z-index: 2; 
+            opacity: 0;
+            pointer-events: none; 
+            transition: opacity 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transform-origin: right bottom; /* 从右下角展开 */
+            
+            /* 文本左对齐 (通常气泡内容左对齐阅读更舒适) */
+            text-align: left;
+            
+            /* 隐藏滚动条 */
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 浮动动画关键帧 */
+        @keyframes float {
+            0% { transform: translateY(-50%); }
+            50% { transform: translateY(calc(-50% - 6px)); } /* 上浮 6px */
+            100% { transform: translateY(-50%); }
+        }
+
+        #bubble-container.visible {
+            opacity: 1;
+            /* 启用浮动动画，保留 translateY(-50%) 的基准位置 */
+            animation: float 4s ease-in-out infinite;
+            pointer-events: auto;
+        }
+        
+        /* 气泡小尾巴 (改为右侧垂直居中偏下) */
+        #bubble-container::before {
+            content: '';
+            position: absolute;
+            right: -10px; /* 紧贴右侧 */
+            bottom: 12px; /* 靠下位置 */
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 6px 0 6px 10px;
+            border-color: transparent transparent transparent rgba(255, 219, 230, 0.8); /* 边框颜色 */
+        }
+        
+        #bubble-container::after {
+            content: '';
+            position: absolute;
+            right: -7px; /* 覆盖边框 */
+            bottom: 12px;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 6px 0 6px 10px;
+            border-color: transparent transparent transparent rgba(255, 255, 255, 0.95); /* 背景颜色 */
+        }
+
+        /* 隐藏滚动条但保留功能 */
+        #bubble-container::-webkit-scrollbar {
+            width: 0px; /* 完全隐藏 */
+            background: transparent;
+        }
+        #bubble-container::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 2px;
+        }
+
+        /* Markdown Styles */
+        #bubble-container p { margin: 0 0 8px 0; }
+        #bubble-container p:last-child { margin-bottom: 0; }
+        #bubble-container code { 
+            background: rgba(255, 230, 240, 0.5); /* 浅粉色背景 */
+            color: #d63384; 
+            padding: 2px 4px; 
+            border-radius: 4px; 
+            font-family: Consolas, Monaco, 'Andale Mono', monospace; 
+            font-size: 0.9em;
+        }
+        #bubble-container pre { 
+            background: #f8f9fa; 
+            padding: 10px; 
+            border-radius: 8px; 
+            overflow-x: auto; 
+            border: 1px solid rgba(0,0,0,0.05);
+            margin: 8px 0;
+        }
+        #bubble-container pre code { 
+            background: none; 
+            color: #333; 
+            padding: 0; 
+            font-size: 0.9em;
+        }
+        #bubble-container ul, #bubble-container ol { margin: 0 0 8px 0; padding-left: 20px; }
+        #bubble-container blockquote { 
+            border-left: 3px solid #ffb6c1; 
+            margin: 8px 0; 
+            padding-left: 10px; 
+            color: #888; 
+            background: rgba(255,255,255,0.5);
+        }
+        #bubble-container h1, #bubble-container h2, #bubble-container h3 { 
+            margin: 12px 0 6px 0; 
+            font-size: 1.1em; 
+            color: #444; 
+            border-bottom: 1px dashed #ffb6c1;
+            padding-bottom: 4px;
+        }
+        #bubble-container img { 
+            max-width: 100%; 
+            border-radius: 8px; 
+            display: block; 
+            margin: 5px 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        /* Specific style for BQB stickers/emoticons to keep them small */
+        #bubble-container img[src*="BQB/"], #bubble-container img[src*="bqb/"] {
+            max-width: 80px;  /* Limit size */
+            max-height: 80px;
+            display: inline-block; /* Allow inline with text */
+            vertical-align: middle;
+            margin: 2px;
+            box-shadow: none; 
+        }
+        /* Link styles */
+        #bubble-container a {
+            color: #ff69b4;
+            text-decoration: none;
+            border-bottom: 1px dashed #ff69b4;
+        }
+        #bubble-container a:hover {
+            border-bottom-style: solid;
+        }
+    </style>
+</head>
+<body>
+    <div id="debug-cursor"></div>
+    <canvas id="canvas"></canvas>
+    
+    <!-- 消息气泡容器 -->
+    <div id="bubble-container"></div>
+    
+    <script>
+        // 初始化 PIXI 应用
+        const app = new PIXI.Application({
+            view: document.getElementById('canvas'),
+            autoStart: true,
+            resizeTo: window,
+            transparent: true // 允许透明
+        });
+
+        // 当前显示的模型实例
+        let currentModel = null;
+        // 已准备好但未显示的模型实例
+        let preparedModel = null;
+        // 加载计数器，防止竞态条件 (旧的加载覆盖新的)
+        let loadingGeneration = 0;
+        
+        // 存储最后的回复
+        let lastAIResponse = "";
+        let typingInterval = null;
+        let fadeOutTimeout = null;
+
+        // 平滑滚动到底部逻辑
+        function smoothScrollToBottom() {
+            const bubble = document.getElementById('bubble-container');
+            if (!bubble) return;
+            
+            // 目标：scrollHeight - clientHeight (即最大scrollTop)
+            const target = bubble.scrollHeight - bubble.clientHeight;
+            const current = bubble.scrollTop;
+            
+            // 如果已经很接近目标，或者不需要滚动(内容少)
+            if (target <= 0 || Math.abs(target - current) < 2) {
+                if (target > 0) bubble.scrollTop = target; // 修正到精确位置
+                return;
+            }
+            
+            // 线性插值 (Lerp) 实现平滑阻尼效果
+            // 速度系数 0.2，值越大越快
+            const nextPos = current + (target - current) * 0.2;
+            bubble.scrollTop = nextPos;
+        }
+
+        // 默认模型路径 (如果 config 没传，就用这个)
+        let currentModelUrl = './model/shizuku/shizuku.model.json';
+
+        // 供 C++ 端调用，设置并加载 Live2D 模型
+        window.setLive2DModel = function(url) {
+            console.log("Setting Live2D Model to: " + url);
+            if (url && url.trim() !== "") {
+                // 检查路径是否与当前一致，避免重复加载
+                // 标准化路径比较（忽略 ./ 前缀差异等）
+                if (currentModelUrl === url) {
+                    console.log("Model path is same as current, skipping load.");
+                    return;
+                }
+                
+                currentModelUrl = url;
+                // 立即加载新模型
+                loadModel(currentModelUrl);
+            }
+        };
+
+        // 配置模型布局的函数
+        function layoutModel(model) {
+            if (!model) return;
+            
+            // 重置缩放以获取原始尺寸
+            model.scale.set(1);
+            
+            // 简单的自适应缩放
+            if (model.width > 0 && model.height > 0) {
+                // 模型稍微放大一点，因为现在空间更宽裕了
+                const scaleX = (window.innerWidth * 0.5) / model.width; // 占一半宽
+                const scaleY = (window.innerHeight * 0.9) / model.height;
+                const scale = Math.min(scaleX, scaleY);
+                model.scale.set(scale);
+            }
+            
+            // 将模型放置在右侧 (75% 处)
+            model.x = window.innerWidth * 0.75;
+            model.y = window.innerHeight / 2 + window.innerHeight * 0.1; // 稍微向下一点
+            model.anchor.set(0.5, 0.5); // 设置锚点为中心
+            
+            // 动态调整气泡框位置，使其紧贴模型左侧
+            const bubble = document.getElementById('bubble-container');
+            if (bubble) {
+                // 计算模型左边缘的 x 坐标
+                // model.x 是中心点，anchor 是 0.5
+                const modelLeft = model.x - (model.width * 0.5);
+                
+                // 计算气泡框的 right 值
+                // 紧贴模型左侧：right = 屏幕宽度 - 模型左边缘
+                // 我们稍微往左一点点 (比如 -10px)，让气泡更靠近中心
+                // 或者直接基于模型宽度的一定比例
+                // 这里我们设定：气泡右边缘距离模型左边缘 5px (非常近)
+                // 由于模型可能有透明边距，我们甚至可以设置为负值，比如 -20px，让气泡"侵入"模型的透明框
+                
+                // 假设模型有约 15% 的透明边距，我们尝试更激进的靠近
+                const transparentMargin = model.width * 0.15;
+                const rightVal = window.innerWidth - modelLeft - transparentMargin; 
+                
+                bubble.style.left = 'auto';
+                bubble.style.right = rightVal + 'px';
+            }
+        }
+
+        // 窗口大小改变时重新调整
+        window.addEventListener('resize', () => {
+            if (currentModel) {
+                layoutModel(currentModel);
+            }
+        });
+
+        // 准备模型（加载但不显示）
+        async function prepareModel(url, generation) {
+            try {
+                console.log(`[Gen ${generation}] Preparing model from: ${url}`);
+                const model = await PIXI.live2d.Live2DModel.from(url);
+                
+                // 检查是否仍然是当前的加载请求
+                if (generation !== loadingGeneration) {
+                    console.log(`[Gen ${generation}] Discarded because a newer request (Gen ${loadingGeneration}) exists.`);
+                    // 销毁刚才加载的模型以释放资源
+                    model.destroy();
+                    return false;
+                }
+                
+                console.log(`[Gen ${generation}] Model loaded object created.`);
+                
+                // 预先添加鼠标交互逻辑（视线跟随等），这样显示时直接可用
+                model.on('hit', (hitAreas) => {
+                    if (hitAreas.includes('body')) {
+                        model.motion('tap_body');
+                    }
+                });
+
+                preparedModel = model;
+                console.log(`[Gen ${generation}] Model prepared and ready to show.`);
+                return true;
+            } catch (e) {
+                console.error(`[Gen ${generation}] Failed to prepare Live2D model:`, e);
+                return false;
+            }
+        }
+
+        // 显示已准备好的模型
+        function showPreparedModel() {
+            if (!preparedModel) {
+                console.warn("No model prepared to show.");
+                return;
+            }
+
+            // 移除当前模型
+            if (currentModel) {
+                app.stage.removeChild(currentModel);
+                // 可选：销毁旧模型释放资源，视需求而定
+                currentModel.destroy(); 
+            }
+
+            // 切换模型
+            currentModel = preparedModel;
+            preparedModel = null;
+
+            // 添加到舞台并布局
+            app.stage.addChild(currentModel);
+            layoutModel(currentModel);
+            
+            console.log("Prepared model is now displayed.");
+        }
+
+        // 直接加载并显示（兼容旧逻辑）
+        async function loadModel(url) {
+            loadingGeneration++;
+            const currentGen = loadingGeneration;
+            
+            const success = await prepareModel(url, currentGen);
+            
+            // 再次检查 generation，虽然 prepareModel 内部检查过，但为了安全
+            if (success && currentGen === loadingGeneration) {
+                showPreparedModel();
+            }
+        }
+
+        // 设置模型视线焦点
+        // x, y 为归一化坐标 (0.0 ~ 1.0), 由 C++ 端传入
+        window.setFocus = function(x, y) {
+            if (currentModel) {
+                // 将归一化坐标转换为当前窗口的像素坐标
+                // 这样可以避免 DPI 缩放导致的坐标不一致问题
+                const targetX = x * window.innerWidth;
+                const targetY = y * window.innerHeight;
+                currentModel.focus(targetX, targetY);
+            }
+        };
+
+        // 处理 C++ 传来的交互事件 (点击/长按)
+        window.onInteract = function(type, x, y) {
+            // 归一化坐标转为画布坐标
+            const canvasX = x * window.innerWidth;
+            const canvasY = y * window.innerHeight;
+
+            // --- Debug Visualization Start ---
+            const ENABLE_DEBUG = false; // Set to true to enable visual debugging
+            const debugCursor = document.getElementById('debug-cursor');
+            if (ENABLE_DEBUG && debugCursor) {
+                debugCursor.style.left = canvasX + 'px';
+                debugCursor.style.top = canvasY + 'px';
+                
+                // Reset state
+                debugCursor.classList.remove('tap', 'longpress');
+                void debugCursor.offsetWidth; // Force reflow
+                
+                // Apply new state
+                if (type === 'tap') debugCursor.classList.add('tap');
+                else if (type === 'longpress') debugCursor.classList.add('longpress');
+                
+                // Auto hide
+                if (debugCursor.hideTimeout) clearTimeout(debugCursor.hideTimeout);
+                debugCursor.hideTimeout = setTimeout(() => {
+                    debugCursor.classList.remove('tap', 'longpress');
+                }, 1000);
+            }
+            // --- Debug Visualization End ---
+
+            if (!currentModel) return;
+
+            console.log(`[Interaction] ${type} at (${canvasX.toFixed(0)}, ${canvasY.toFixed(0)})`);
+
+            if (type === 'tap' || type === 'longpress') {
+                // 使用模型的 hitTest 检测点击区域
+                // pixi-live2d-display 的 hitTest 接收全局坐标
+                const hitAreas = currentModel.hitTest(canvasX, canvasY);
+                
+                if (hitAreas && hitAreas.length > 0) {
+                    console.log(`[Interaction] Hit areas: ${hitAreas.join(', ')}`);
+                    
+                    // 触发 hit 事件，执行预设的动作 (如 tap_body)
+                    currentModel.emit('hit', hitAreas);
+                    
+                    // 如果是长按，可以尝试触发不同的反馈
+                    if (type === 'longpress') {
+                        console.log("Long press detected on model.");
+                    }
+                } else {
+                    console.log("[Interaction] No hit area detected.");
+                }
+            }
+        };
+
+        // 设置 AI 回复内容 (Markdown + 打字机 + 平滑滚动 + 自动淡出)
+        window.setAIResponse = function(text) {
+            lastAIResponse = text;
+            const bubble = document.getElementById('bubble-container');
+            
+            // 清除之前的定时器
+            if (typingInterval) {
+                clearInterval(typingInterval);
+                typingInterval = null;
+            }
+            if (fadeOutTimeout) {
+                clearTimeout(fadeOutTimeout);
+                fadeOutTimeout = null;
+            }
+
+            if (text && text.trim().length > 0) {
+                // 显示气泡
+                bubble.classList.add('visible');
+                bubble.innerHTML = ''; // 清空内容
+                
+                // 1. 预处理：将 BQB 表情包路径转换为 Markdown 图片语法
+                // 匹配 BQB/xxx.jpg 或 ./BQB/xxx.png 等
+                // 将反斜杠替换为正斜杠，以防 Windows 路径问题
+                let normalizedText = text.replace(/\\/g, '/');
+                const bqbRegex = /((?:\.\/)?BQB\/[^\s]+?\.(?:png|jpg|jpeg|gif|webp))/gi;
+                let preProcessedText = normalizedText.replace(bqbRegex, '![]($1)');
+
+                // 2. 使用 Marked.js 解析 Markdown 为 HTML
+                let htmlContent = "";
+                try {
+                    // 配置 marked (可选)
+                    if (typeof marked !== 'undefined') {
+                        htmlContent = marked.parse(preProcessedText);
+                    } else {
+                        // 如果 marked 未加载，回退到简单的文本显示
+                        console.warn("Marked.js not loaded, falling back to plain text.");
+                        htmlContent = preProcessedText.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+                    }
+                } catch (e) {
+                    console.error("Markdown parse error:", e);
+                    htmlContent = preProcessedText; // Fallback
+                }
+
+                // 3. 解析 HTML 结构以支持打字机效果
+                // 使用逻辑：将 HTML 拆分为 标签、HTML实体 和 普通文本字符
+                const tokens = [];
+                const tagRegex = /<[^>]+>/g;
+                let lastIndex = 0;
+                let match;
+
+                while ((match = tagRegex.exec(htmlContent)) !== null) {
+                    // 添加标签前的文本（逐个字符）
+                    const textPart = htmlContent.substring(lastIndex, match.index);
+                    
+                    // 处理 HTML 实体字符 (如 &lt; &amp;)，避免打字机将其拆开
+                    const entityRegex = /&[a-z0-9#]+;/gi;
+                    let textLastIndex = 0;
+                    let entityMatch;
+                    
+                    while ((entityMatch = entityRegex.exec(textPart)) !== null) {
+                        // 实体前的普通字符
+                        for (let i = textLastIndex; i < entityMatch.index; i++) {
+                            tokens.push(textPart[i]);
+                        }
+                        // 实体本身作为一个 token
+                        tokens.push(entityMatch[0]);
+                        textLastIndex = entityRegex.lastIndex;
+                    }
+                    // 剩余普通字符
+                    for (let i = textLastIndex; i < textPart.length; i++) {
+                        tokens.push(textPart[i]);
+                    }
+
+                    // 添加完整的标签
+                    tokens.push(match[0]);
+                    lastIndex = tagRegex.lastIndex;
+                }
+                
+                // 处理剩余文本
+                const remainingText = htmlContent.substring(lastIndex);
+                // 同样的实体处理逻辑
+                const entityRegex = /&[a-z0-9#]+;/gi;
+                let textLastIndex = 0;
+                let entityMatch;
+                while ((entityMatch = entityRegex.exec(remainingText)) !== null) {
+                    for (let i = textLastIndex; i < entityMatch.index; i++) {
+                        tokens.push(remainingText[i]);
+                    }
+                    tokens.push(entityMatch[0]);
+                    textLastIndex = entityRegex.lastIndex;
+                }
+                for (let i = textLastIndex; i < remainingText.length; i++) {
+                    tokens.push(remainingText[i]);
+                }
+
+                // 4. 开始打字机输出
+                let currentTokenIndex = 0;
+                
+                typingInterval = setInterval(() => {
+                    if (currentTokenIndex < tokens.length) {
+                        const token = tokens[currentTokenIndex];
+                        bubble.insertAdjacentHTML('beforeend', token);
+                        
+                        // 平滑滚动：每一帧都尝试滚动到底部
+                        requestAnimationFrame(smoothScrollToBottom);
+                        
+                        currentTokenIndex++;
+                    } else {
+                        // 打字结束
+                        clearInterval(typingInterval);
+                        typingInterval = null;
+                        
+                        // 确保最后一次完全滚动到底部
+                        requestAnimationFrame(() => {
+                             const b = document.getElementById('bubble-container');
+                             if(b) b.scrollTop = b.scrollHeight; 
+                        });
+                        
+                        // 6. 20秒后自动淡出
+                        fadeOutTimeout = setTimeout(() => {
+                            bubble.classList.remove('visible');
+                            // 停止动画以节省资源（可选，但在移除 visible 类后动画自然失效）
+                        }, 20000); // 20000 ms = 20 s
+                    }
+                }, 60); // 打字速度：60ms (变慢)
+            } else {
+                bubble.classList.remove('visible');
+            }
+        };
+
+        // 获取 AI 最后的回复
+        window.getAIResponse = function() {
+            return lastAIResponse;
+        };
+
+        // 初始化加载默认模型 (如果 C++ 注入慢，先显示默认的；如果注入快，会覆盖)
+        // 为了避免闪烁，我们可以在 setLive2DModel 被调用前不加载，
+        // 或者先加载默认的，等 setLive2DModel 来了再换。
+        // 考虑到用户可能第一次启动没有配置，我们还是先加载默认的。
+        loadModel(currentModelUrl);
+    </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="资源文件">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="头文件\Otter">
+      <UniqueIdentifier>{afc80c15-3d2d-418f-8326-21a32c5cd516}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\AI">
+      <UniqueIdentifier>{3102bc4f-b806-440a-be0c-e1094fabe550}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Edit">
+      <UniqueIdentifier>{4d64d257-109b-4736-8c20-220027d48c49}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Otter">
+      <UniqueIdentifier>{07ca423b-e0bc-421e-8914-7bf49f90a8aa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\SQL">
+      <UniqueIdentifier>{aa6fd40b-ba57-4c7c-9559-035e59bc0c94}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\SQL">
+      <UniqueIdentifier>{e47f785b-1903-4ec7-bf6c-2c4d1eafe18b}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Main.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="OtterCreatAlpha3.5\Otter_Windows.cpp">
+      <Filter>源文件\Otter</Filter>
+    </ClCompile>
+    <ClCompile Include="OtterCreatAlpha3.5\Otter2D.cpp">
+      <Filter>源文件\Otter</Filter>
+    </ClCompile>
+    <ClCompile Include="OtterCreatAlpha3.5\OtterAudio.cpp">
+      <Filter>源文件\Otter</Filter>
+    </ClCompile>
+    <ClCompile Include="Database\sqlite3.c">
+      <Filter>源文件\SQL</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="OtterCreatAlpha3.5\Otter.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\Otter2D.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\OtterAudio.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\OtterControlBase.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\OtterDX.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\OtterNode.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="OtterCreatAlpha3.5\OtterWebView2Renderer.h">
+      <Filter>头文件\Otter</Filter>
+    </ClInclude>
+    <ClInclude Include="_ai_node.h">
+      <Filter>头文件\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="_call_for_AI_flow.h">
+      <Filter>头文件\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Agent.h">
+      <Filter>头文件\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Prompt_Constant.h">
+      <Filter>头文件\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="DownKnow.h">
+      <Filter>头文件\Edit</Filter>
+    </ClInclude>
+    <ClInclude Include="FileEdit.h">
+      <Filter>头文件\Edit</Filter>
+    </ClInclude>
+    <ClInclude Include="tool.h">
+      <Filter>头文件\Edit</Filter>
+    </ClInclude>
+    <ClInclude Include="Database\sqlite3.h">
+      <Filter>头文件\SQL</Filter>
+    </ClInclude>
+    <ClInclude Include="Database\sqlite3ext.h">
+      <Filter>头文件\SQL</Filter>
+    </ClInclude>
+    <ClInclude Include="Database\DatabaseHandler.h">
+      <Filter>头文件\SQL</Filter>
+    </ClInclude>
+    <ClInclude Include="ALL.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="PowerAgent.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ConfigManager.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="$(MSBuildThisFileDirectory)..\..\natvis\wil.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)..\..\natvis\wil.natstepfilter" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Input</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: transparent;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #input-container {
+            width: 95%;
+            height: 80%;
+            display: flex;
+            background-color: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(10px); /* 毛玻璃效果 */
+            border-radius: 20px; /* 更大的圆角 */
+            /* box-shadow: 0 4px 15px rgba(0,0,0,0.1); */
+            box-sizing: border-box;
+            padding: 5px 15px;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        #input-container:focus-within {
+            background-color: rgba(255, 255, 255, 0.9);
+            /* box-shadow: 0 6px 20px rgba(0,0,0,0.15); */
+            transform: translateY(-1px);
+        }
+
+        input {
+            flex-grow: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-size: 15px;
+            padding: 0 10px;
+            color: #444;
+            font-weight: 500;
+        }
+
+        input::placeholder {
+            color: #999;
+            transition: color 0.3s;
+        }
+        
+        input:focus::placeholder {
+            color: #bbb;
+        }
+
+        button {
+            border: none;
+            background: linear-gradient(135deg, #6e8efb, #a777e3);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 8px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 2px 5px rgba(110, 142, 251, 0.3);
+            align-self: center;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 8px rgba(110, 142, 251, 0.4);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button svg {
+            width: 16px;
+            height: 16px;
+            fill: white;
+            margin-left: 2px; /* 视觉修正 */
+        }
+    </style>
+</head>
+<body>
+    <div id="input-container">
+        <input type="text" id="message-input" placeholder="有什么想和我说的吗..." autofocus>
+        <button id="send-btn" onclick="sendMessage()">
+            <svg viewBox="0 0 24 24">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
+        </button>
+    </div>
+
+    <script>
+        const input = document.getElementById('message-input');
+        const btn = document.getElementById('send-btn');
+
+        // 发送消息函数
+        function sendMessage() {
+            const message = input.value.trim();
+            if (message) {
+                // 通过 window.chrome.webview.postMessage 发送消息给 C++
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage(message);
+                } else {
+                    console.error("WebView2 context not found!");
+                }
+                input.value = ''; // 清空输入框
+            }
+        }
+
+        // 监听回车键
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>

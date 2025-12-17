@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: transparent;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #bubble-container {
+            position: relative;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 15px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-width: 90%;
+            min-width: 50px;
+            min-height: 20px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            animation: popIn 0.3s ease-out;
+        }
+
+        /* 气泡小尾巴 (指向右侧，因为Winc3在左侧) */
+        /* 实际上Winc3是在主窗口左侧，如果它是气泡，应该指向右侧的主窗口 */
+        #bubble-container::after {
+            content: '';
+            position: absolute;
+            right: -10px; /* 指向右侧 */
+            top: 20px;
+            border-width: 10px 0 10px 10px;
+            border-style: solid;
+            border-color: transparent transparent transparent rgba(255, 255, 255, 0.9);
+        }
+
+        #testLenValue {
+            font-size: 14px;
+            color: #333;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div id="bubble-container">
+        <div id="testLenValue">...</div>
+    </div>
+
+    <script>
+        const displayElement = document.getElementById('testLenValue'); 
+        
+        if (window.chrome && window.chrome.webview) {
+            window.chrome.webview.addEventListener('message', (event) => { 
+                // 通过 event.data 获取 C++ 发送的消息 
+                if (displayElement) { 
+                    displayElement.textContent = event.data; 
+                } 
+            });
+        }
+    </script>
+</body>
+</html>
